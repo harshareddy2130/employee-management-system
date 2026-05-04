@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmpTrack — Employee Management System</title>
+
+  <!-- Bootstrap 5 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <!-- Vue 3 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.21/vue.global.prod.min.js"></script>
+  <!-- Axios CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.7/axios.min.js"></script>
+  <!-- Bootstrap JS -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+
+  <style>
+    /* =============================================
+       ROOT DESIGN TOKENS
+       ============================================= */
+    :root {
+      --bg:         #0a0e1a;
+      --bg-2:       #0f1629;
+      --surface:    #141c2e;
+      --surface-2:  #1a2540;
+      --surface-3:  #202d4a;
+      --border:     rgba(255,255,255,0.07);
+      --border-act: rgba(56,189,248,0.35);
+      --accent:     #38bdf8;
+      --accent-2:   #818cf8;
+      --accent-3:   #34d399;
+      --glow:       rgba(56,189,248,0.12);
+      --danger:     #f87171;
+      --warning:    #fbbf24;
+      --text-1:     #f0f6ff;
+      --text-2:     #8ba0c0;
+      --text-3:     #4a5d7a;
+      --radius:     14px;
+      --radius-sm:  9px;
+    }
+
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--text-1);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Grid noise texture overlay ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Radial glows ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 10% 20%, rgba(56,189,248,0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 85% 75%, rgba(129,140,248,0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #app { position: relative; z-index: 1; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-2); }
+    ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* =============================================
+       ANIMATIONS
+       ============================================= */
+    @keyframes fadeUp   { from { opacity:0; transform:translateY(16px) } to { opacity:1; transform:translateY(0) } }
+    @keyframes fadeIn   { from { opacity:0 } to { opacity:1 } }
+    @keyframes spin     { to { transform:rotate(360deg) } }
+    @keyframes pulseRing { 0%,100% { box-shadow:0 0 0 0 rgba(56,189,248,.4) } 50% { box-shadow:0 0 0 7px rgba(56,189,248,0) } }
+    @keyframes slideRight { from { opacity:0; transform:translateX(30px) } to { opacity:1; transform:translateX(0) } }
+    @keyframes rowIn { from { opacity:0; transform:translateX(-12px) } to { opacity:1; transform:translateX(0) } }
+
+    .anim-up   { animation: fadeUp .45s cubic-bezier(.22,1,.36,1) both; }
+    .anim-up-2 { animation: fadeUp .45s cubic-bezier(.22,1,.36,1) .1s both; }
+    .anim-up-3 { animation: fadeUp .45s cubic-bezier(.22,1,.36,1) .2s both; }
+
+    /* Transition helpers */
+    .fade-enter-active, .fade-leave-active { transition: opacity .25s, transform .25s; }
+    .fade-enter-from { opacity:0; transform:scale(.96); }
+    .fade-leave-to   { opacity:0; transform:scale(.96); }
+
+    .list-enter-active { transition: all .35s ease; }
+    .list-leave-active { transition: all .25s ease; }
+    .list-enter-from   { opacity:0; transform:translateX(-14px); }
+    .list-leave-to     { opacity:0; transform:translateX(14px); }
+    .list-move         { transition: transform .35s ease; }
+
+    .toast-enter-active { transition: all .35s cubic-bezier(.34,1.56,.64,1); }
+    .toast-leave-active { transition: all .2s ease; }
+    .toast-enter-from, .toast-leave-to { opacity:0; transform:translateX(40px) scale(.9); }
+
+    .modal-enter-active { transition: all .3s cubic-bezier(.34,1.56,.64,1); }
+    .modal-leave-active { transition: all .2s ease; }
+    .modal-enter-from, .modal-leave-to { opacity:0; transform:scale(.85); }
+
+    /* =============================================
+       HEADER
+       ============================================= */
+    .app-header {
+      position: sticky; top: 0; z-index: 200;
+      background: rgba(10,14,26,.82);
+      backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .brand { display:flex; align-items:center; gap:12px; }
+
+    .brand-orb {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: flex; align-items:center; justify-content:center;
+      font-size: 1.1rem; font-weight: 900;
+      box-shadow: 0 0 20px rgba(56,189,248,.3);
+    }
+
+    .brand-name {
+      font-size: 1.15rem; font-weight: 800;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      letter-spacing: -.5px;
+    }
+
+    .brand-tag {
+      font-size: .65rem; color: var(--text-3); letter-spacing: .1em;
+      text-transform: uppercase; margin-top: 1px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .header-pills { display:flex; gap:8px; }
+
+    .h-pill {
+      display: flex; align-items:center; gap:6px;
+      background: var(--surface); border:1px solid var(--border);
+      border-radius: 100px; padding: 5px 12px;
+      font-size: .75rem;
+    }
+
+    .h-pill-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent);
+      animation: pulseRing 2.5s infinite;
+    }
+    .h-pill-dot.green { background: var(--accent-3); }
+
+    .h-pill-num { font-family:'JetBrains Mono',monospace; font-weight:600; font-size:.85rem; color:var(--text-1); }
+    .h-pill-lbl { color: var(--text-2); }
+
+    /* =============================================
+       MAIN LAYOUT
+       ============================================= */
+    .page-wrap {
+      max-width: 1380px; margin: 0 auto;
+      padding: 28px 24px;
+    }
+
+    /* =============================================
+       STAT CARDS
+       ============================================= */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: 14px;
+      margin-bottom: 26px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex; align-items: center; gap: 14px;
+      transition: border-color .2s, transform .2s, box-shadow .2s;
+      cursor: default;
+    }
+    .stat-card:hover {
+      border-color: var(--border-act);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 30px rgba(56,189,248,.08);
+    }
+
+    .stat-orb {
+      width: 44px; height: 44px; border-radius: 11px;
+      display: flex; align-items:center; justify-content:center;
+      font-size: 1.2rem; flex-shrink: 0;
+    }
+
+    .stat-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.4rem; font-weight: 700;
+      color: var(--text-1); line-height: 1;
+    }
+    .stat-lbl { font-size: .7rem; color: var(--text-3); text-transform:uppercase; letter-spacing:.08em; margin-top:3px; }
+
+    /* =============================================
+       APP LAYOUT (form + table)
+       ============================================= */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .sticky-col { position: sticky; top: 80px; }
+
+    /* =============================================
+       CARD SHELL
+       ============================================= */
+    .card-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .card-head {
+      padding: 18px 22px 15px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: linear-gradient(135deg, rgba(56,189,248,.04), transparent);
+    }
+
+    .card-head-left { display:flex; align-items:center; gap:12px; }
+
+    .card-icon {
+      width: 34px; height: 34px; border-radius: 9px;
+      display: flex; align-items:center; justify-content:center;
+      font-size: .95rem;
+      background: var(--glow); border: 1px solid var(--border-act);
+    }
+    .card-icon.edit-mode { background: rgba(251,191,36,.1); border-color: rgba(251,191,36,.3); }
+
+    .card-title { font-size: .95rem; font-weight: 700; color: var(--text-1); }
+    .card-sub   { font-size: .7rem; color: var(--text-3); margin-top:1px; font-family:'JetBrains Mono',monospace; }
+
+    /* =============================================
+       FORM
+       ============================================= */
+    .form-body { padding: 20px 22px; }
+
+    .form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px; }
+
+    .field { display:flex; flex-direction:column; gap:5px; }
+    .field.full { grid-column: 1/-1; }
+
+    .f-label {
+      font-size: .68rem; font-weight: 700;
+      color: var(--text-3); text-transform:uppercase; letter-spacing:.08em;
+    }
+
+    .f-input {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-1); padding: 9px 13px;
+      font-size: .875rem; font-family: 'Outfit', sans-serif;
+      outline: none; width: 100%;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+      appearance: none;
+    }
+    .f-input::placeholder { color: var(--text-3); }
+    .f-input:focus {
+      border-color: var(--accent);
+      background: var(--surface-3);
+      box-shadow: 0 0 0 3px rgba(56,189,248,.1);
+    }
+    .f-input.err { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(248,113,113,.1); }
+
+    .f-err { font-size: .7rem; color: var(--danger); font-weight:500; }
+
+    select.f-input {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234a5d7a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center;
+      padding-right: 36px; cursor: pointer;
+    }
+    select.f-input option { background: var(--surface-2); color: var(--text-1); }
+
+    .form-actions { display:flex; gap:10px; justify-content:flex-end; }
+
+    .btn-ghost {
+      padding: 9px 20px; border-radius: var(--radius-sm);
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text-2); font-family:'Outfit',sans-serif; font-size:.85rem;
+      cursor: pointer; transition: all .2s;
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--text-3); color: var(--text-1); }
+    .btn-ghost:disabled { opacity:.4; cursor:not-allowed; }
+
+    .btn-primary {
+      padding: 9px 26px; border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border: none; color: #000; font-family:'Outfit',sans-serif;
+      font-weight: 700; font-size: .85rem; cursor: pointer;
+      transition: all .2s; display:flex; align-items:center; gap:7px;
+      min-width: 140px; justify-content:center;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 22px rgba(56,189,248,.35);
+    }
+    .btn-primary:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+
+    .spinner {
+      width:14px; height:14px; border:2px solid rgba(0,0,0,.25);
+      border-top-color: #000; border-radius:50%;
+      animation: spin .7s linear infinite;
+    }
+
+    /* cancel edit btn */
+    .btn-x {
+      width:28px; height:28px; border-radius:7px;
+      background: rgba(248,113,113,.1); border:1px solid rgba(248,113,113,.25);
+      color: var(--danger); display:flex; align-items:center; justify-content:center;
+      cursor:pointer; font-size:.75rem; transition:all .2s;
+    }
+    .btn-x:hover { background: rgba(248,113,113,.2); }
+
+    /* =============================================
+       TABLE CARD
+       ============================================= */
+    .tbl-controls {
+      display: flex; align-items:center; gap:10px; flex-wrap:wrap;
+    }
+
+    .search-wrap { position:relative; }
+    .search-ico  { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text-3); font-size:.8rem; pointer-events:none; }
+
+    .search-inp {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text-1);
+      padding: 8px 30px 8px 30px;
+      font-size: .82rem; font-family:'Outfit',sans-serif;
+      outline:none; width:190px; transition:all .2s;
+    }
+    .search-inp:focus { border-color:var(--accent); width:220px; box-shadow:0 0 0 3px rgba(56,189,248,.09); }
+    .search-inp::placeholder { color:var(--text-3); }
+
+    .search-clr {
+      position:absolute; right:8px; top:50%; transform:translateY(-50%);
+      background:none; border:none; color:var(--text-3); cursor:pointer; font-size:.65rem;
+    }
+    .search-clr:hover { color:var(--text-1); }
+
+    .filter-sel {
+      background: var(--surface-2); border:1px solid var(--border);
+      border-radius: var(--radius-sm); color:var(--text-2);
+      padding: 8px 32px 8px 11px; font-size:.82rem; font-family:'Outfit',sans-serif;
+      outline:none; cursor:pointer; appearance:none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234a5d7a' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat:no-repeat; background-position:right 9px center;
+      transition:border-color .2s;
+    }
+    .filter-sel:focus { border-color:var(--accent); }
+    .filter-sel option { background:var(--surface-2); color:var(--text-1); }
+
+    /* Record count badge */
+    .rec-badge {
+      background: var(--glow); border:1px solid var(--border-act);
+      color: var(--accent); font-family:'JetBrains Mono',monospace;
+      font-size:.7rem; font-weight:600; padding:3px 9px; border-radius:100px;
+    }
+
+    /* ── States ── */
+    .state-box {
+      padding: 64px 24px;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+    }
+    .state-ico { font-size:2.5rem; opacity:.3; }
+    .state-txt { color:var(--text-3); font-size:.875rem; }
+
+    .btn-clr-filter {
+      background:var(--glow); border:1px solid var(--border-act);
+      border-radius:var(--radius-sm); color:var(--accent);
+      padding:6px 16px; font-size:.78rem; cursor:pointer; font-family:'Outfit',sans-serif;
+      transition:all .2s;
+    }
+    .btn-clr-filter:hover { background:rgba(56,189,248,.18); }
+
+    /* Loader */
+    .loader { display:flex; flex-direction:column; align-items:center; gap:16px; padding:60px 24px; }
+    .ld-ring {
+      width:42px; height:42px; border-radius:50%;
+      border:3px solid var(--surface-3); border-top-color:var(--accent);
+      animation: spin 1s linear infinite;
+    }
+    .ld-txt { color:var(--text-3); font-size:.8rem; font-family:'JetBrains Mono',monospace; }
+
+    /* ── Data Table ── */
+    .tbl-wrap { overflow-x:auto; }
+
+    table { width:100%; border-collapse:collapse; font-size:.855rem; }
+
+    thead tr {
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      padding:11px 16px; font-size:.66rem; font-weight:700;
+      color:var(--text-3); text-transform:uppercase; letter-spacing:.08em;
+      white-space:nowrap; border:none; user-select:none;
+    }
+    th.sortable { cursor:pointer; }
+    th.sortable:hover { color:var(--text-1); }
+
+    .sort-arrow { margin-left:4px; font-size:.55rem; }
+    .sort-arrow.active { color:var(--accent); }
+
+    tbody tr {
+      border-bottom: 1px solid rgba(255,255,255,.035);
+      transition: background .15s;
+      animation: rowIn .3s ease both;
+    }
+    tbody tr:last-child { border-bottom:none; }
+    tbody tr:hover { background:var(--surface-2); }
+
+    td { padding:12px 16px; color:var(--text-2); border:none; vertical-align:middle; }
+
+    .emp-id-cell { font-family:'JetBrains Mono',monospace; font-size:.75rem; color:var(--text-3); }
+
+    .emp-name-cell { display:flex; align-items:center; gap:10px; }
+
+    .avatar {
+      width:30px; height:30px; border-radius:50%;
+      background:linear-gradient(135deg, var(--accent), var(--accent-2));
+      display:flex; align-items:center; justify-content:center;
+      font-size:.65rem; font-weight:800; color:#0a0e1a; flex-shrink:0;
+    }
+
+    .emp-name-txt { color:var(--text-1); font-weight:500; }
+
+    .desg-txt { font-size:.8rem; }
+
+    /* Dept badges */
+    .dept-chip {
+      font-size:.68rem; font-weight:700; padding:3px 9px; border-radius:100px;
+      letter-spacing:.03em; white-space:nowrap;
+    }
+    .dc-eng   { background:rgba(56,189,248,.1);   color:#38bdf8; }
+    .dc-hr    { background:rgba(244,114,182,.1);  color:#f472b6; }
+    .dc-fin   { background:rgba(52,211,153,.1);   color:#34d399; }
+    .dc-mkt   { background:rgba(251,191,36,.1);   color:#fbbf24; }
+    .dc-sales { background:rgba(248,113,113,.1);  color:#f87171; }
+    .dc-ops   { background:rgba(14,165,233,.1);   color:#38bdf8; }
+    .dc-des   { background:rgba(196,132,252,.1);  color:#c084fc; }
+    .dc-leg   { background:rgba(148,163,184,.1);  color:#94a3b8; }
+    .dc-it    { background:rgba(45,212,191,.1);   color:#2dd4bf; }
+    .dc-def   { background:rgba(129,140,248,.1);  color:#818cf8; }
+
+    .salary-cell {
+      font-family:'JetBrains Mono',monospace; font-weight:600;
+      color:var(--accent-3); font-size:.85rem;
+    }
+
+    /* Action buttons */
+    .act-btns { display:flex; gap:6px; justify-content:center; }
+    .act-btn {
+      width:28px; height:28px; border-radius:7px;
+      display:flex; align-items:center; justify-content:center;
+      cursor:pointer; border:1px solid transparent;
+      font-size:.75rem; transition:all .2s;
+    }
+    .act-btn.edit-btn  { background:rgba(56,189,248,.1); border-color:rgba(56,189,248,.2); color:var(--accent); }
+    .act-btn.edit-btn:hover  { background:rgba(56,189,248,.22); transform:translateY(-1px); }
+    .act-btn.del-btn   { background:rgba(248,113,113,.1); border-color:rgba(248,113,113,.2); color:var(--danger); }
+    .act-btn.del-btn:hover   { background:rgba(248,113,113,.22); transform:translateY(-1px); }
+
+    /* ── Pagination ── */
+    .pag-bar {
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px 20px; border-top:1px solid var(--border);
+      background:var(--surface-2);
+    }
+    .pag-info { font-size:.72rem; color:var(--text-3); font-family:'JetBrains Mono',monospace; }
+    .pag-btns { display:flex; gap:4px; }
+    .pag-btn {
+      min-width:28px; height:28px; border-radius:7px;
+      background:transparent; border:1px solid var(--border);
+      color:var(--text-2); font-size:.78rem; cursor:pointer;
+      display:flex; align-items:center; justify-content:center; padding:0 7px;
+      transition:all .2s; font-family:'Outfit',sans-serif;
+    }
+    .pag-btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+    .pag-btn.active { background:var(--accent); border-color:var(--accent); color:#000; font-weight:700; }
+    .pag-btn:disabled { opacity:.3; cursor:not-allowed; }
+
+    /* =============================================
+       DELETE MODAL
+       ============================================= */
+    .modal-backdrop-custom {
+      position:fixed; inset:0; z-index:9000;
+      background:rgba(0,0,0,.7); backdrop-filter:blur(10px);
+      display:flex; align-items:center; justify-content:center; padding:16px;
+    }
+    .modal-box {
+      background:var(--surface); border:1px solid rgba(248,113,113,.2);
+      border-radius: var(--radius); padding:32px;
+      max-width:360px; width:100%;
+      display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center;
+      box-shadow:0 24px 64px rgba(0,0,0,.6);
+    }
+    .modal-del-ico {
+      width:58px; height:58px; border-radius:50%;
+      background:rgba(248,113,113,.1); border:1px solid rgba(248,113,113,.2);
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.4rem; margin-bottom:4px;
+    }
+    .modal-title { font-size:1.05rem; font-weight:800; color:var(--text-1); }
+    .modal-body  { font-size:.85rem; color:var(--text-2); line-height:1.6; }
+    .modal-body strong { color:var(--text-1); }
+    .modal-acts  { display:flex; gap:10px; width:100%; margin-top:6px; }
+    .modal-acts .btn-ghost { flex:1; }
+    .btn-danger {
+      flex:1; padding:9px; border-radius:var(--radius-sm);
+      background:var(--danger); border:none; color:#fff;
+      font-family:'Outfit',sans-serif; font-weight:700; font-size:.85rem;
+      cursor:pointer; transition:all .2s;
+      display:flex; align-items:center; justify-content:center; gap:6px;
+    }
+    .btn-danger:hover:not(:disabled) { background:#ef4444; box-shadow:0 4px 18px rgba(248,113,113,.4); }
+    .btn-danger:disabled { opacity:.5; cursor:not-allowed; }
+
+    /* =============================================
+       TOASTS
+       ============================================= */
+    .toast-rack {
+      position:fixed; top:74px; right:18px; z-index:9999;
+      display:flex; flex-direction:column; gap:9px;
+      min-width:290px; max-width:360px; pointer-events:none;
+    }
+    .toast-pill {
+      display:flex; align-items:center; gap:10px;
+      padding:11px 13px; border-radius:var(--radius-sm);
+      border:1px solid; pointer-events:all;
+      backdrop-filter:blur(14px); position:relative; overflow:hidden;
+      box-shadow:0 8px 32px rgba(0,0,0,.4);
+    }
+    .toast-pill.t-ok  { background:rgba(52,211,153,.1);  border-color:rgba(52,211,153,.3); }
+    .toast-pill.t-err { background:rgba(248,113,113,.1); border-color:rgba(248,113,113,.3); }
+    .toast-pill.t-inf { background:rgba(56,189,248,.1);  border-color:rgba(56,189,248,.3); }
+
+    .toast-ico {
+      width:20px; height:20px; border-radius:50%;
+      display:flex; align-items:center; justify-content:center;
+      font-size:.7rem; font-weight:800; flex-shrink:0;
+    }
+    .t-ok  .toast-ico { background:rgba(52,211,153,.2);  color:var(--accent-3); }
+    .t-err .toast-ico { background:rgba(248,113,113,.2); color:var(--danger); }
+    .t-inf .toast-ico { background:rgba(56,189,248,.2);  color:var(--accent); }
+
+    .toast-msg  { flex:1; font-size:.82rem; color:var(--text-1); }
+    .toast-close { background:none; border:none; color:var(--text-3); cursor:pointer; font-size:.65rem; }
+    .toast-close:hover { color:var(--text-1); }
+
+    .toast-prog {
+      position:absolute; bottom:0; left:0; height:2px; width:100%;
+      transform-origin:left; animation: tProg linear forwards;
+    }
+    @keyframes tProg { from{transform:scaleX(1)} to{transform:scaleX(0)} }
+    .t-ok  .toast-prog { background:var(--accent-3); }
+    .t-err .toast-prog { background:var(--danger); }
+    .t-inf .toast-prog { background:var(--accent); }
+
+    /* =============================================
+       RESPONSIVE
+       ============================================= */
+    @media (max-width:1100px) {
+      .content-grid { grid-template-columns:1fr; }
+      .sticky-col { position:static; }
+    }
+    @media (max-width:768px) {
+      .stats-grid { grid-template-columns:repeat(2,1fr); }
+      .header-pills { display:none; }
+    }
+    @media (max-width:480px) {
+      .stats-grid { grid-template-columns:1fr 1fr; }
+      .form-row   { grid-template-columns:1fr; }
+      .page-wrap  { padding:18px 14px; }
+      .app-header { padding:0 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <!-- ── Header ── -->
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-orb">⚡</div>
+      <div>
+        <div class="brand-name">EmpTrack</div>
+        <div class="brand-tag">v2.0 · CBIT Assignment</div>
+      </div>
+    </div>
+    <div class="header-pills">
+      <div class="h-pill">
+        <span class="h-pill-dot"></span>
+        <span class="h-pill-lbl">Employees</span>
+        <span class="h-pill-num">{{ employees.length }}</span>
+      </div>
+      <div class="h-pill">
+        <span class="h-pill-dot green"></span>
+        <span class="h-pill-lbl">Depts</span>
+        <span class="h-pill-num">{{ uniqueDepts }}</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ── -->
+  <div class="page-wrap">
+
+    <!-- Stats Row -->
+    <div class="stats-grid anim-up">
+      <div class="stat-card" v-for="s in statsData" :key="s.label">
+        <div class="stat-orb" :style="{ background: s.bg }">{{ s.icon }}</div>
+        <div>
+          <div class="stat-num">{{ s.value }}</div>
+          <div class="stat-lbl">{{ s.label }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Content Grid -->
+    <div class="content-grid">
+
+      <!-- ═══ FORM COLUMN ═══ -->
+      <div class="sticky-col anim-up-2">
+        <div class="card-shell">
+
+          <!-- Form Header -->
+          <div class="card-head">
+            <div class="card-head-left">
+              <div class="card-icon" :class="{ 'edit-mode': editMode }">
+                {{ editMode ? '✏️' : '➕' }}
+              </div>
+              <div>
+                <div class="card-title">{{ editMode ? 'Edit Employee' : 'Add Employee' }}</div>
+                <div class="card-sub">{{ editMode ? `Record #${form.id}` : 'Fill in all fields' }}</div>
+              </div>
+            </div>
+            <button v-if="editMode" class="btn-x" @click="cancelEdit" title="Cancel edit">✕</button>
+          </div>
+
+          <!-- Form Body -->
+          <div class="form-body">
+            <div class="form-row">
+
+              <!-- Name -->
+              <div class="field full">
+                <label class="f-label">👤 Full Name</label>
+                <input v-model.trim="form.name" type="text"
+                  class="f-input" :class="{ err: errors.name }"
+                  placeholder="e.g. Ravi Kumar" />
+                <span v-if="errors.name" class="f-err">{{ errors.name }}</span>
+              </div>
+
+              <!-- Designation -->
+              <div class="field full">
+                <label class="f-label">💼 Designation</label>
+                <input v-model.trim="form.designation" type="text"
+                  class="f-input" :class="{ err: errors.designation }"
+                  placeholder="e.g. Software Engineer" />
+                <span v-if="errors.designation" class="f-err">{{ errors.designation }}</span>
+              </div>
+
+              <!-- Department -->
+              <div class="field">
+                <label class="f-label">🏢 Department</label>
+                <select v-model="form.department" class="f-input" :class="{ err: errors.department }">
+                  <option value="" disabled>Choose dept...</option>
+                  <option v-for="d in deptOptions" :key="d">{{ d }}</option>
+                </select>
+                <span v-if="errors.department" class="f-err">{{ errors.department }}</span>
+              </div>
+
+              <!-- Salary -->
+              <div class="field">
+                <label class="f-label">💰 Salary (₹)</label>
+                <input v-model.number="form.salary" type="number" min="0"
+                  class="f-input" :class="{ err: errors.salary }"
+                  placeholder="e.g. 85000" />
+                <span v-if="errors.salary" class="f-err">{{ errors.salary }}</span>
+              </div>
+
+            </div>
+
+            <!-- Actions -->
+            <div class="form-actions">
+              <button class="btn-ghost" @click="resetForm" :disabled="formLoading">Reset</button>
+              <button class="btn-primary" @click="handleSubmit" :disabled="formLoading">
+                <span v-if="formLoading" class="spinner"></span>
+                <span v-else>{{ editMode ? '✓ Update' : '+ Add Employee' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ TABLE COLUMN ═══ -->
+      <div class="anim-up-3">
+        <div class="card-shell">
+
+          <!-- Table Header -->
+          <div class="card-head">
+            <div class="card-head-left">
+              <div class="card-icon">📋</div>
+              <div>
+                <div class="card-title">Employee Records</div>
+                <div class="card-sub">
+                  <span class="rec-badge">{{ filteredEmployees.length }} records</span>
+                </div>
+              </div>
+            </div>
+            <div class="tbl-controls">
+              <!-- Search -->
+              <div class="search-wrap">
+                <span class="search-ico">🔍</span>
+                <input v-model="search" type="text" class="search-inp" placeholder="Search..." />
+                <button v-if="search" class="search-clr" @click="search=''">✕</button>
+              </div>
+              <!-- Dept Filter -->
+              <select v-model="deptFilter" class="filter-sel">
+                <option value="">All Depts</option>
+                <option v-for="d in activeDepts" :key="d">{{ d }}</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Loading -->
+          <div v-if="tableLoading" class="loader">
+            <div class="ld-ring"></div>
+            <div class="ld-txt">Fetching records...</div>
+          </div>
+
+          <!-- Empty State -->
+          <div v-else-if="filteredEmployees.length === 0" class="state-box">
+            <div class="state-ico">{{ search || deptFilter ? '🔍' : '👥' }}</div>
+            <div class="state-txt">
+              {{ search || deptFilter ? 'No records match your search.' : 'No employees yet. Add one!' }}
+            </div>
+            <button v-if="search || deptFilter" class="btn-clr-filter" @click="clearFilters">
+              Clear Filters
+            </button>
+          </div>
+
+          <!-- Table -->
+          <div v-else class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sortable" @click="sortBy('id')">
+                    # <span class="sort-arrow" :class="{active:sortField==='id'}">{{ sortArrow('id') }}</span>
+                  </th>
+                  <th class="sortable" @click="sortBy('name')">
+                    Name <span class="sort-arrow" :class="{active:sortField==='name'}">{{ sortArrow('name') }}</span>
+                  </th>
+                  <th class="sortable" @click="sortBy('designation')">
+                    Designation <span class="sort-arrow" :class="{active:sortField==='designation'}">{{ sortArrow('designation') }}</span>
+                  </th>
+                  <th class="sortable" @click="sortBy('department')">
+                    Department <span class="sort-arrow" :class="{active:sortField==='department'}">{{ sortArrow('department') }}</span>
+                  </th>
+                  <th class="sortable text-end" @click="sortBy('salary')">
+                    Salary <span class="sort-arrow" :class="{active:sortField==='salary'}">{{ sortArrow('salary') }}</span>
+                  </th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <transition-group tag="tbody" name="list">
+                <tr v-for="emp in pagedEmployees" :key="emp.id">
+                  <td class="emp-id-cell">#{{ emp.id }}</td>
+                  <td>
+                    <div class="emp-name-cell">
+                      <div class="avatar">{{ initials(emp.name) }}</div>
+                      <span class="emp-name-txt">{{ emp.name }}</span>
+                    </div>
+                  </td>
+                  <td class="desg-txt">{{ emp.designation }}</td>
+                  <td>
+                    <span class="dept-chip" :class="deptClass(emp.department)">{{ emp.department }}</span>
+                  </td>
+                  <td class="salary-cell text-end">{{ formatSalary(emp.salary) }}</td>
+                  <td class="text-center">
+                    <div class="act-btns">
+                      <button class="act-btn edit-btn" @click="startEdit(emp)" title="Edit">✏️</button>
+                      <button class="act-btn del-btn"  @click="askDelete(emp)" title="Delete">🗑️</button>
+                    </div>
+                  </td>
+                </tr>
+              </transition-group>
+            </table>
+
+            <!-- Pagination -->
+            <div v-if="totalPages > 1" class="pag-bar">
+              <span class="pag-info">{{ pageStart }}–{{ pageEnd }} / {{ filteredEmployees.length }}</span>
+              <div class="pag-btns">
+                <button class="pag-btn" :disabled="curPage===1" @click="curPage--">‹</button>
+                <button v-for="p in totalPages" :key="p"
+                  class="pag-btn" :class="{active:p===curPage}" @click="curPage=p">{{ p }}</button>
+                <button class="pag-btn" :disabled="curPage===totalPages" @click="curPage++">›</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content-grid -->
+  </div><!-- /page-wrap -->
+
+  <!-- ═══ DELETE MODAL ═══ -->
+  <transition name="modal">
+    <div v-if="showModal" class="modal-backdrop-custom" @click.self="showModal=false">
+      <div class="modal-box">
+        <div class="modal-del-ico">🗑️</div>
+        <div class="modal-title">Confirm Delete?</div>
+        <div class="modal-body">
+          You're about to permanently remove<br/>
+          <strong>{{ toDelete?.name }}</strong> from records.<br/>
+          This cannot be undone.
+        </div>
+        <div class="modal-acts">
+          <button class="btn-ghost" @click="showModal=false" :disabled="delLoading">Cancel</button>
+          <button class="btn-danger" @click="doDelete" :disabled="delLoading">
+            <span v-if="delLoading" class="spinner" style="border-color:rgba(255,255,255,.25);border-top-color:#fff;"></span>
+            <span v-else>Delete</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </transition>
+
+  <!-- ═══ TOASTS ═══ -->
+  <div class="toast-rack">
+    <transition-group name="toast">
+      <div v-for="t in toasts" :key="t.id" class="toast-pill" :class="t.cls">
+        <div class="toast-ico">{{ t.ico }}</div>
+        <div class="toast-msg">{{ t.msg }}</div>
+        <button class="toast-close" @click="removeToast(t.id)">✕</button>
+        <div class="toast-prog" :style="{ animationDuration: t.dur+'ms' }"></div>
+      </div>
+    </transition-group>
+  </div>
+
+</div><!-- /#app -->
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   EMPLOYEE MANAGEMENT SYSTEM
+   Vue 3 (Options API) + Axios + MockAPI + Bootstrap 5
+   CBIT WP Assignment II 2025-26
+   ═══════════════════════════════════════════════════════════ */
+
+const { createApp } = Vue
+
+// ─── AXIOS API SERVICE ────────────────────────────────────────────────────────
+// TODO: Replace with your own MockAPI project URL after creating the
+//       "employees" resource at https://mockapi.io
+// ─────────────────────────────────────────────────────────────────────────────
+const BASE_URL = 'https://69eb227b97482ad5c5272d83.mockapi.io/api'
+
+const api = axios.create({
+  baseURL: BASE_URL,
+  headers: { 'Content-Type': 'application/json' },
+  timeout: 12000,
+})
+
+// Unified error extractor
+api.interceptors.response.use(
+  res => res,
+  err => Promise.reject(new Error(err.response?.data?.message || err.message || 'Request failed'))
+)
+
+const EmployeeAPI = {
+  getAll:  ()        => api.get('/employees'),
+  create:  data      => api.post('/employees', data),
+  update:  (id,data) => api.put(`/employees/${id}`, data),
+  remove:  id        => api.delete(`/employees/${id}`),
+}
+
+// ─── VUE APP ──────────────────────────────────────────────────────────────────
+createApp({
+  /* ── Data ─────────────────────────────────────────────── */
+  data() {
+    return {
+      employees: [],
+
+      // Form state
+      form: { id: null, name: '', designation: '', department: '', salary: '' },
+      errors: {},
+      editMode: false,
+      formLoading: false,
+
+      // Table state
+      tableLoading: false,
+      search: '',
+      deptFilter: '',
+      sortField: 'id',
+      sortDir: 'asc',
+      curPage: 1,
+      perPage: 8,
+
+      // Delete modal
+      showModal: false,
+      toDelete: null,
+      delLoading: false,
+
+      // Toasts
+      toasts: [],
+      toastSeq: 0,
+
+      // Department options
+      deptOptions: [
+        'Engineering', 'Human Resources', 'Finance', 'Marketing',
+        'Sales', 'Operations', 'Design', 'Legal', 'IT Support'
+      ],
+    }
+  },
+
+  /* ── Computed ─────────────────────────────────────────── */
+  computed: {
+    uniqueDepts() {
+      return new Set(this.employees.map(e => e.department).filter(Boolean)).size
+    },
+
+    activeDepts() {
+      return [...new Set(this.employees.map(e => e.department).filter(Boolean))].sort()
+    },
+
+    // Stats dashboard data
+    statsData() {
+      const salaries = this.employees.map(e => Number(e.salary)).filter(s => s > 0)
+      const avg = salaries.length
+        ? Math.round(salaries.reduce((a,b)=>a+b,0) / salaries.length) : 0
+      const max = salaries.length ? Math.max(...salaries) : 0
+      return [
+        { label:'Total Employees', value: this.employees.length, icon:'👥', bg:'rgba(56,189,248,.12)' },
+        { label:'Departments',     value: this.uniqueDepts,      icon:'🏢', bg:'rgba(52,211,153,.12)' },
+        { label:'Avg Salary',      value: avg ? '₹'+avg.toLocaleString('en-IN') : '—', icon:'📊', bg:'rgba(251,191,36,.12)' },
+        { label:'Top Salary',      value: max ? '₹'+max.toLocaleString('en-IN') : '—', icon:'🏆', bg:'rgba(196,132,252,.12)' },
+      ]
+    },
+
+    filteredEmployees() {
+      let list = [...this.employees]
+
+      // Search filter
+      if (this.search) {
+        const q = this.search.toLowerCase()
+        list = list.filter(e =>
+          e.name?.toLowerCase().includes(q) ||
+          e.designation?.toLowerCase().includes(q) ||
+          e.department?.toLowerCase().includes(q)
+        )
+      }
+
+      // Dept filter
+      if (this.deptFilter) list = list.filter(e => e.department === this.deptFilter)
+
+      // Sort
+      list.sort((a, b) => {
+        let av = a[this.sortField] ?? '', bv = b[this.sortField] ?? ''
+        if (typeof av === 'string') av = av.toLowerCase()
+        if (typeof bv === 'string') bv = bv.toLowerCase()
+        if (av < bv) return this.sortDir === 'asc' ? -1 : 1
+        if (av > bv) return this.sortDir === 'asc' ?  1 : -1
+        return 0
+      })
+
+      return list
+    },
+
+    totalPages() { return Math.ceil(this.filteredEmployees.length / this.perPage) },
+    pageStart()  { return (this.curPage - 1) * this.perPage + 1 },
+    pageEnd()    { return Math.min(this.curPage * this.perPage, this.filteredEmployees.length) },
+
+    pagedEmployees() {
+      const s = (this.curPage - 1) * this.perPage
+      return this.filteredEmployees.slice(s, s + this.perPage)
+    },
+  },
+
+  /* ── Watchers ─────────────────────────────────────────── */
+  watch: {
+    search()     { this.curPage = 1 },
+    deptFilter() { this.curPage = 1 },
+  },
+
+  /* ── Lifecycle ────────────────────────────────────────── */
+  mounted() {
+    this.fetchAll()
+  },
+
+  /* ── Methods ──────────────────────────────────────────── */
+  methods: {
+
+    // ══════════════════════════════════════════════
+    //  READ — Fetch all employees from MockAPI
+    // ══════════════════════════════════════════════
+    async fetchAll() {
+      this.tableLoading = true
+      try {
+        const { data } = await EmployeeAPI.getAll()
+        this.employees = data
+      } catch (err) {
+        this.toast('Failed to load: ' + err.message, 'err')
+      } finally {
+        this.tableLoading = false
+      }
+    },
+
+    // ══════════════════════════════════════════════
+    //  CREATE / UPDATE — form submit handler
+    // ══════════════════════════════════════════════
+    async handleSubmit() {
+      if (!this.validate()) return
+      this.formLoading = true
+
+      const payload = {
+        name:        this.form.name,
+        designation: this.form.designation,
+        department:  this.form.department,
+        salary:      Number(this.form.salary),
+      }
+
+      try {
+        if (this.editMode) {
+          // UPDATE
+          const { data } = await EmployeeAPI.update(this.form.id, payload)
+          const idx = this.employees.findIndex(e => e.id === data.id)
+          if (idx !== -1) this.employees.splice(idx, 1, data)
+          this.toast(`✓ ${data.name} updated successfully`, 'ok')
+          this.cancelEdit()
+        } else {
+          // CREATE
+          const { data } = await EmployeeAPI.create(payload)
+          this.employees.push(data)
+          this.toast(`✓ ${data.name} added to records`, 'ok')
+          this.resetForm()
+        }
+      } catch (err) {
+        this.toast('Error: ' + err.message, 'err')
+      } finally {
+        this.formLoading = false
+      }
+    },
+
+    // ══════════════════════════════════════════════
+    //  DELETE
+    // ══════════════════════════════════════════════
+    askDelete(emp) {
+      this.toDelete  = emp
+      this.showModal = true
+    },
+
+    async doDelete() {
+      if (!this.toDelete) return
+      this.delLoading = true
+      try {
+        await EmployeeAPI.remove(this.toDelete.id)
+        this.employees   = this.employees.filter(e => e.id !== this.toDelete.id)
+        this.toast(`${this.toDelete.name} removed from records`, 'inf')
+        this.showModal   = false
+        this.toDelete    = null
+      } catch (err) {
+        this.toast('Delete failed: ' + err.message, 'err')
+      } finally {
+        this.delLoading = false
+      }
+    },
+
+    // ══════════════════════════════════════════════
+    //  EDIT helpers
+    // ══════════════════════════════════════════════
+    startEdit(emp) {
+      this.form     = { ...emp }
+      this.errors   = {}
+      this.editMode = true
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    },
+
+    cancelEdit() {
+      this.editMode = false
+      this.resetForm()
+    },
+
+    // ══════════════════════════════════════════════
+    //  VALIDATION
+    // ══════════════════════════════════════════════
+    validate() {
+      this.errors = {}
+      if (!this.form.name || this.form.name.length < 2)
+        this.errors.name = 'Name must be at least 2 characters.'
+      if (!this.form.designation || this.form.designation.length < 2)
+        this.errors.designation = 'Designation is required.'
+      if (!this.form.department)
+        this.errors.department = 'Please select a department.'
+      if (!this.form.salary || Number(this.form.salary) <= 0)
+        this.errors.salary = 'Enter a valid positive salary.'
+      return Object.keys(this.errors).length === 0
+    },
+
+    resetForm() {
+      this.form   = { id:null, name:'', designation:'', department:'', salary:'' }
+      this.errors = {}
+    },
+
+    // ══════════════════════════════════════════════
+    //  TABLE helpers
+    // ══════════════════════════════════════════════
+    sortBy(field) {
+      this.sortDir = this.sortField === field
+        ? (this.sortDir === 'asc' ? 'desc' : 'asc')
+        : 'asc'
+      this.sortField = field
+    },
+
+    sortArrow(field) {
+      if (this.sortField !== field) return '⇅'
+      return this.sortDir === 'asc' ? '▲' : '▼'
+    },
+
+    clearFilters() { this.search = ''; this.deptFilter = '' },
+
+    // ══════════════════════════════════════════════
+    //  UI helpers
+    // ══════════════════════════════════════════════
+    initials(name) {
+      if (!name) return '?'
+      return name.split(' ').slice(0,2).map(w=>w[0]?.toUpperCase()).join('')
+    },
+
+    formatSalary(v) {
+      if (!v && v !== 0) return '—'
+      return '₹' + Number(v).toLocaleString('en-IN')
+    },
+
+    deptClass(dept) {
+      const m = {
+        'Engineering':'dc-eng','Human Resources':'dc-hr','Finance':'dc-fin',
+        'Marketing':'dc-mkt','Sales':'dc-sales','Operations':'dc-ops',
+        'Design':'dc-des','Legal':'dc-leg','IT Support':'dc-it',
+      }
+      return m[dept] || 'dc-def'
+    },
+
+    // ══════════════════════════════════════════════
+    //  TOAST SYSTEM
+    // ══════════════════════════════════════════════
+    toast(msg, type='inf', dur=3500) {
+      const id  = ++this.toastSeq
+      const map = {
+        ok:  { cls:'t-ok',  ico:'✓' },
+        err: { cls:'t-err', ico:'✕', dur:5000 },
+        inf: { cls:'t-inf', ico:'ℹ' },
+      }
+      const cfg = map[type] || map.inf
+      this.toasts.push({ id, msg, cls:cfg.cls, ico:cfg.ico, dur:cfg.dur||dur })
+      setTimeout(() => this.removeToast(id), cfg.dur || dur)
+    },
+
+    removeToast(id) {
+      const i = this.toasts.findIndex(t => t.id === id)
+      if (i !== -1) this.toasts.splice(i, 1)
+    },
+  },
+}).mount('#app')
+</script>
+</body>
+</html>
